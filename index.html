@@ -232,7 +232,7 @@ if(Q.get('r')!==null)rot=Q.get('r');
 rot=rot===null||rot===undefined?null:+rot;
 function layout(){
   const W=innerWidth,H=innerHeight;
-  const r=rot===null?(W>H?90:0):rot;
+  const r=rot===null?(W>H?-90:0):rot;
   const sw=r?H:W,sh=r?W:H;
   stage.style.width=sw+'px';stage.style.height=sh+'px';
   stage.style.transform=r===90?`translateX(${W}px) rotate(90deg)`:r===-90?`translateY(${H}px) rotate(-90deg)`:'none';
@@ -248,8 +248,8 @@ function fitDay(){
 }
 function fitName(){const el=$('nname'),rem=parseFloat(document.documentElement.style.fontSize)||8;el.style.fontSize=4.8*rem+'px';const box=el.parentElement.clientWidth;if(el.scrollWidth>box)el.style.fontSize=(4.8*rem*box/el.scrollWidth*.98)+'px'}
 $('clock').addEventListener('click',()=>{
-  const cur=rot===null?(innerWidth>innerHeight?90:0):rot;
-  rot=cur===90?-90:cur===-90?0:90;
+  const cur=rot===null?(innerWidth>innerHeight?-90:0):rot;
+  rot=cur===-90?90:cur===90?0:-90;
   try{localStorage.setItem('rot',rot)}catch(e){}
   layout();
 });
