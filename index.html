@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Schedule">
+<title>Room schedule</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1c1d1f;--panel:rgba(37,39,42,.62);--panel2:rgba(58,61,65,.55);--line:#36393d;--ink:#efede9;--mute:#a3a5a8;--dim:#686b6f;--ghost:rgba(239,237,233,.17);--acc:#e0895b;--acc2:#f1b48f;--spec:#c3cbd1;--brk:#8f9a92}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0f1011;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;left:0;top:0;transform-origin:0 0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;gap:1.15rem;padding:2.2rem 2.6rem;overflow:hidden}
+.disp{font-family:Archivo,Inter,system-ui,sans-serif;font-variation-settings:"wdth" 112}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+#hd,#band,#now,#dp,#foot{flex:none}
+#stage>*:not(.bgl){position:relative;z-index:2}
+.bgl{position:absolute;inset:0;pointer-events:none}
+.wp{background-size:cover;background-position:center;opacity:0;transition:opacity 4s ease;transform:scale(1.04);animation:drift 120s ease-in-out infinite alternate}
+.wp.on{opacity:1}
+@keyframes drift{to{transform:scale(1.12) translate(-1.5%,-1%)}}
+#shade{z-index:1;background:linear-gradient(180deg,rgba(24,25,27,.80),rgba(24,25,27,.88) 45%,rgba(24,25,27,.93));}
+#grain{z-index:1;opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+#lines{z-index:1;opacity:.05;background-image:repeating-linear-gradient(135deg,#fff 0 1px,transparent 1px 14px)}
+#hd .top{display:flex;justify-content:space-between;align-items:baseline;font-size:1.55rem;color:var(--mute);font-weight:500}
+#spec b{color:var(--spec);font-weight:600}
+#dayw{line-height:.86;margin:.6rem 0 .5rem;white-space:nowrap}
+#day{display:inline-block;font-weight:850;font-variation-settings:"wdth" 118;letter-spacing:-.01em;background:linear-gradient(90deg,var(--ink) 0%,var(--ink) var(--f,0%),var(--ghost) var(--f,0%));-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.04em}
+#hd .sub{display:flex;justify-content:space-between;align-items:center;gap:2rem}
+#date{font-size:2.3rem;font-weight:600}
+#week{display:flex;gap:.6rem}
+#week span{width:3.3rem;height:3.3rem;display:grid;place-items:center;border-radius:.7rem;font-size:1.6rem;font-weight:700;border:2px solid var(--line);color:var(--dim)}
+#week .past{background:var(--panel2);border-color:var(--panel2);color:var(--mute)}
+#week .on{background:var(--acc);border-color:var(--acc);color:#1c1d1f}
+</style>
+</head>
+<body>
+<div id="stage">
+<div class="bgl wp" id="wpA"></div><div class="bgl wp" id="wpB"></div><div class="bgl" id="shade"></div><div class="bgl" id="lines"></div><div class="bgl" id="grain"></div>
+
+<header id="hd">
+  <div class="top"><span>Mr. Mariana’s 5th Grade</span><span id="spec"></span></div>
+  <div id="dayw"><span id="day" class="disp">Today</span></div>
+  <div class="sub"><span id="date"></span><div id="week"></div></div>
+</header>
+
+<style>
+#band{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.5rem;align-items:stretch}
+#clock{background:var(--panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:1.4rem;padding:1rem 1.8rem;display:flex;align-items:center;gap:.6rem;cursor:pointer}
+#hm{font-size:6.6rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#ap{font-size:2rem;color:var(--mute);font-weight:600}
+#wx{background:var(--panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:1.4rem;padding:1rem 1.4rem;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:1.3rem;row-gap:.6rem;align-items:center}
+#wxi{font-size:4.8rem;color:var(--ink);grid-row:1}
+#wxt{display:flex;flex-direction:column;gap:.15rem}
+#wxt b{font-size:4.2rem;line-height:1;font-weight:800}
+#wxt span{font-size:1.6rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wxm{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+#wxm div{background:var(--panel2);border-radius:.9rem;padding:.4rem .9rem;display:flex;align-items:center;gap:.7rem;font-size:1.55rem;white-space:nowrap}
+#wxm svg{font-size:2.3rem}
+#wxm small{display:block;font-size:1.25rem;color:var(--mute)}
+#wxm b{font-weight:700}
+</style>
+<section id="band">
+  <div id="clock" title="Tap to change rotation"><span id="hm">--:--</span><span id="ap"></span></div>
+  <div id="wx"><div id="wxi"></div><div id="wxt"><b>--°</b><span>Loading weather…</span></div><div id="wxm"></div></div>
+</section>
+
+<style>
+#now{background:var(--panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:1.6rem;padding:1.4rem 2rem 1.4rem 2.4rem;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:2rem;row-gap:1.2rem;position:relative;overflow:hidden}
+#now::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.7rem;background:var(--acc)}
+#nlab{font-size:1.6rem;font-weight:700;color:var(--acc2);display:flex;align-items:center;gap:.7rem}
+#nlab i{width:1rem;height:1rem;border-radius:50%;background:var(--acc);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+#nname{font-size:4.8rem;font-weight:850;line-height:1.05;margin:.5rem 0 .6rem;display:flex;align-items:center;gap:1.1rem;white-space:nowrap}
+#nname svg{font-size:.82em;color:var(--acc)}
+#nmeta{font-size:1.9rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nmeta b{color:var(--ink);font-weight:650}
+#ring{width:11.5rem;height:11.5rem;position:relative;align-self:center}
+#ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke-width:9}
+#ring .trk{stroke:var(--panel2)}
+#rarc{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+#rtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#rmin{font-size:4rem;font-weight:800;font-variant-numeric:tabular-nums}
+#runit{font-size:1.4rem;color:var(--mute);margin-top:.4rem}
+#next{grid-column:1/-1;border-top:2px solid var(--line);padding-top:1.1rem;font-size:2.1rem;display:flex;gap:1rem;align-items:center;white-space:nowrap;overflow:hidden}
+#next .k{color:var(--mute);font-weight:500}
+#next b{font-weight:750}
+#next svg{color:var(--mute)}
+#next .t{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<section id="now">
+  <div>
+    <div id="nlab"><i></i><span>Now</span></div>
+    <div id="nname"></div>
+    <div id="nmeta"></div>
+  </div>
+  <div id="ring"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="44"/><circle id="rarc" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><div id="rtxt"><b id="rmin">–</b><span id="runit">min left</span></div></div>
+  
+</section>
+
+<style>
+#dp .h{display:flex;justify-content:space-between;align-items:baseline;font-size:1.5rem;color:var(--mute);margin-bottom:.5rem}
+#dp .h b{color:var(--ink);font-size:2rem;font-weight:750}
+#segs{display:flex;gap:.3rem;height:1.9rem;position:relative}
+#segs div{border-radius:.45rem;background:var(--panel2);overflow:hidden;position:relative}
+#segs div i{position:absolute;inset:0 auto 0 0;background:var(--mute)}
+#segs .spec i{background:var(--spec)}
+#segs .brk i{background:var(--brk)}
+#segs .cur{outline:3px solid var(--acc);outline-offset:2px}
+#segs .cur i{background:var(--acc)}
+#dp .l{display:none;justify-content:space-between;font-size:1.3rem;color:var(--dim);margin-top:.6rem;font-variant-numeric:tabular-nums}
+</style>
+<section id="dp">
+  <div class="h"><span id="dpl">Today’s progress</span><b id="dpp"></b></div>
+  <div id="segs"></div>
+  <div class="l"><span id="dps">8:30</span><span id="dpe">4:00</span></div>
+</section>
+
+<style>
+#list{flex:1;min-height:0;display:flex;flex-direction:column;gap:.25rem;width:min(100%,50rem);margin-inline:auto;padding:.6rem 0}
+#list .r{flex:1;display:grid;grid-template-columns:10.5rem 2.6rem minmax(0,1fr) auto;justify-items:start;align-items:center;gap:1.2rem;padding:0 1.3rem;border-radius:.9rem;font-size:2rem;font-weight:600;position:relative;overflow:hidden}
+#list .r>*{position:relative}
+#list .tm{font-size:1.55rem;color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums}
+#list .ic{font-size:2.3rem;color:var(--mute);display:flex}
+#list .done .st svg{font-size:1.9rem}
+#list .st{justify-self:end;font-size:1.4rem;color:var(--mute);font-weight:500;display:flex;align-items:center;gap:.6rem}
+#list .tag{font-size:1.2rem;font-weight:700;color:var(--spec);border:2px solid currentColor;border-radius:2rem;padding:.1rem .8rem}
+#list .brk .ic{color:var(--brk)}
+#list .spec .ic{color:var(--spec)}
+#list .mv{flex:.55;font-size:1.5rem;font-weight:500;color:var(--mute)}
+#list .mv .tm{font-size:1.3rem}
+#list .mv .ic{font-size:1.7rem}
+#segs .mv i{background:var(--dim)}
+#list .done{color:var(--dim)}
+#list .done .ic,#list .done .tm,#list .done .tag{color:var(--dim)}
+#list .done .nm{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--ghost)}
+#list .cur{background:var(--panel2);color:var(--ink);overflow:visible;box-shadow:inset .5rem 0 0 var(--acc),0 0 2.4rem rgba(224,137,91,.18)}
+#list .cur::before{content:"";position:absolute;left:-2.6rem;top:50%;border-left:1.5rem solid var(--acc);border-top:1rem solid transparent;border-bottom:1rem solid transparent;transform:translateY(-50%);animation:nudge 1.8s ease-in-out infinite;filter:drop-shadow(0 0 .6rem rgba(224,137,91,.6))}
+@keyframes nudge{50%{transform:translate(.6rem,-50%)}}
+#list .cur .tm{color:var(--acc2);font-weight:700}
+#list .cur .nm{font-weight:750}
+#list .cur .fill{position:absolute;inset:0 auto 0 0;border-radius:.9rem 0 0 .9rem;background:rgba(224,137,91,.16);border-right:3px solid var(--acc)}
+#list .cur .ic{color:var(--acc)}
+#list .cur .st{color:var(--acc2);font-weight:700}
+#foot{display:flex;justify-content:space-between;font-size:1.15rem;color:var(--dim)}
+</style>
+<section id="list"></section>
+<div id="foot"><span id="wxsrc">Weather: Open-Meteo · Fox Chapel, PA</span><span id="upd"></span></div>
+
+</div>
+
+<script>
+{
+/* ---------- schedule (pull-outs omitted) ---------- */
+const SPEC=['Art','Music','Computer','Gym','Library'],BRK=['Recess','Lunch'],MOVE=['Head to recess','Head to lunch'];
+/* Mon..Fri subjects for slots that change by day */
+const A10=['STEAM','Bonus ELA','Social Studies','Grammar','Grammar'];
+const B1250=['Bonus Math','STEAM','STEAM','STEAM','Bonus Math'];
+const SP200=['Art','Music','Art','Computer','Gym'];
+const L240=['Social Studies','Gym','Library','Bonus ELA','Music'];
+function dayPlan(wd){
+  const i=wd-1,late=SPEC.includes(L240[i]);
+  const b=[['8:30','9:00','Arrival'],['9:00','10:15','Eureka Math'],['10:15','10:20','Head to recess'],['10:20','10:50','Recess'],
+    ['10:50','11:20',A10[i]],['11:20','12:15','Into Reading'],['12:15','12:20','Head to lunch'],['12:20','12:50','Lunch'],['12:50','1:20',B1250[i]]];
+  /* late-special days: pack up before specials, go straight to dismissal after */
+  if(late)b.push(['1:20','1:50','Grammar'],['1:50','2:00','Pack Up'],['2:00','2:40',SP200[i]],['2:40','3:20',L240[i]],['3:20','4:00','Dismissal']);
+  else b.push(['1:20','2:00','Grammar'],['2:00','2:40',SP200[i]],['2:40','3:15',L240[i]],['3:15','3:30','Pack Up'],['3:30','4:00','Dismissal']);
+  return b;
+}
+const LAT=40.52,LON=-79.88; /* Fox Chapel, PA */
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+/* ---------- icons ---------- */
+const IP={
+ math:'M5 7h6M8 4v6M14 7h6M5 17h6M14 15h6M14 19h6',
+ book:'M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z',
+ grammar:'M3 19L8 5l5 14M5 14.5h6M16 12h5M16 16h5M16 20h5',
+ steam:'M9 3h6M10 3v6l-5 10a1.2 1.2 0 0 0 1 2h12a1.2 1.2 0 0 0 1-2l-5-10V3M7.5 15h9',
+ globe:'M12 3a9 9 0 1 0 .01 0zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+ art:'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01',
+ music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+ gym:'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
+ library:'M4 4h4v16H4zM10 4h4v16h-4zM15.6 5.2l3.8-1 3.3 15.4-3.8 1z',
+ computer:'M3 4h18v12H3zM8 20h8M12 16v4',
+ sun:'M12 7.5a4.5 4.5 0 1 0 .01 0M12 1.5v2M12 20.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M1.5 12h2M20.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4',
+ lunch:'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M18 3c-2 0-3.5 3-3.5 6.5S16 13 18 13v8',
+ door:'M6 21V4h11v17M3 21h18M14 12.5h.01',
+ pack:'M6 9a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v12H6zM9.5 5V3h5v2M9 14h6v4H9z',
+ walk:'M4 12h15M13 6l6 6-6 6',
+ bus:'M5 4h14v13H5zM5 11h14M8 20v-3M16 20v-3M8.5 14h.01M15.5 14h.01',
+ home:'M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6',
+ cloud:'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17 18z',
+ pcloud:'M8 4.5a3.5 3.5 0 0 1 4.5 1.3M4 9a3.5 3.5 0 0 1 2-3.4M8 20a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 18 12a4 4 0 0 1-1 8z',
+ rain:'M7 15a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 6.5 4.3 4.3 0 0 1 17 15zM8 22l1.2-3M12 22l1.2-3M16 22l1.2-3',
+ snow:'M7 15a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 6.5 4.3 4.3 0 0 1 17 15zM8 19h.01M12 21h.01M16 19h.01M10 23h.01M14 23h.01',
+ storm:'M7 15a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 6.5 4.3 4.3 0 0 1 17 15zM13 13l-2.5 4.5h3L11 22',
+ fog:'M4 9h16M3 13h18M5 17h14M7 21h10',
+ moon:'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+ check:'M5 12.5l4.5 4.5L19 7.5'
+};
+const svg=k=>`<svg class="i" viewBox="0 0 24 24"><path d="${IP[k]||IP.book}"/></svg>`;
+const ICON={'Arrival':'door','Eureka Math':'math','Bonus Math':'math','Recess':'sun','STEAM':'steam','Bonus ELA':'book','Into Reading':'book','Social Studies':'globe','Grammar':'grammar','Lunch':'lunch','Art':'art','Music':'music','Gym':'gym','Library':'library','Computer':'computer','Pack Up':'pack','Dismissal':'bus','Head to recess':'walk','Head to lunch':'walk'};
+const kind=n=>SPEC.includes(n)?'spec':BRK.includes(n)?'brk':MOVE.includes(n)?'mv':'';
+
+/* ---------- time helpers (?t=2026-12-16T10:42 to preview) ---------- */
+const Q=new URLSearchParams(location.search);
+let off=0;
+if(Q.get('t')){const m=Q.get('t').match(/(\d+)-(\d+)-(\d+)T(\d+):(\d+)/);if(m)off=new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime()-Date.now();}
+const now=()=>new Date(Date.now()+off);
+const P=s=>{let[h,m]=s.split(':').map(Number);if(h<8)h+=12;return h*60+m};
+const lbl=m=>{let h=Math.floor(m/60),mm=m%60;h=h>12?h-12:h;return h+':'+String(mm).padStart(2,'0')};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const blocks=wd=>dayPlan(wd).map(([a,b,n])=>({s:P(a),e:P(b),n,k:kind(n)}));
+const DS=P('8:30'),DE=P('4:00'),PE=P('3:20'); /* PE = when the day is 'over' for the progress bar */
+const $=id=>document.getElementById(id);
+
+/* ---------- rotation (tap the clock to cycle) ---------- */
+const stage=$('stage');
+let rot;
+try{rot=localStorage.getItem('rot')}catch(e){}
+if(Q.get('r')!==null)rot=Q.get('r');
+rot=rot===null||rot===undefined?null:+rot;
+function layout(){
+  const W=innerWidth,H=innerHeight;
+  const r=rot===null?(W>H?90:0):rot;
+  const sw=r?H:W,sh=r?W:H;
+  stage.style.width=sw+'px';stage.style.height=sh+'px';
+  stage.style.transform=r===90?`translateX(${W}px) rotate(90deg)`:r===-90?`translateY(${H}px) rotate(-90deg)`:'none';
+  document.documentElement.style.fontSize=(sh/100)+'px';
+  fitDay();if($('nname').firstChild)fitName();
+}
+function fitDay(){
+  const el=$('day'),box=$('dayw');
+  el.style.fontSize='100px';
+  const avail=box.clientWidth,w=el.scrollWidth;
+  const rem=parseFloat(document.documentElement.style.fontSize)||8;
+  el.style.fontSize=Math.min(100*avail/w,11.2*rem)+'px';
+}
+function fitName(){const el=$('nname'),rem=parseFloat(document.documentElement.style.fontSize)||8;el.style.fontSize=4.8*rem+'px';const box=el.parentElement.clientWidth;if(el.scrollWidth>box)el.style.fontSize=(4.8*rem*box/el.scrollWidth*.98)+'px'}
+$('clock').addEventListener('click',()=>{
+  const cur=rot===null?(innerWidth>innerHeight?90:0):rot;
+  rot=cur===90?-90:cur===-90?0:90;
+  try{localStorage.setItem('rot',rot)}catch(e){}
+  layout();
+});
+addEventListener('resize',layout);
+
+/* ---------- render ---------- */
+let lastDay='',lastKey='';
+function render(){
+  const t=now(),wd=t.getDay(),school=wd>=1&&wd<=5;
+  const secs=t.getHours()*3600+t.getMinutes()*60+t.getSeconds(),mins=secs/60;
+  const listWd=school?wd:1;
+  const B=blocks(listWd);
+
+  /* clock */
+  let h=t.getHours()%12||12;
+  $('hm').textContent=h+':'+String(t.getMinutes()).padStart(2,'0');
+  $('ap').textContent=t.getHours()<12?'am':'pm';
+
+  /* new day: refresh everything once (picks up any edits to the page) */
+  const today=ymd(t);
+  if(lastDay&&lastDay!==today&&!off){location.reload();return}
+  if(lastDay!==today){lastDay=today;$('day').textContent=DAYS[wd];
+    $('date').textContent=MONTHS[t.getMonth()]+' '+t.getDate()+', '+t.getFullYear();
+    requestAnimationFrame(fitDay);loadWx();}
+
+  /* day name fills in as the school day goes */
+  const dayFrac=school?Math.min(1,Math.max(0,(mins-DS)/(PE-DS))):0;
+  $('day').style.setProperty('--f',(dayFrac*100).toFixed(2)+'%');
+
+  /* week strip */
+  $('week').innerHTML=['M','T','W','T','F'].map((l,i)=>{const d=i+1;const c=!school?'':d<wd?'past':d===wd?'on':'';return`<span class="${c}">${l}</span>`}).join('');
+
+  /* specials */
+  const sp=B.filter(b=>b.k==='spec').map(b=>b.n);
+  $('spec').innerHTML=(school?'Specials today: ':'Monday specials: ')+'<b>'+sp.join(' · ')+'</b>';
+
+  /* current / next */
+  const ci=school?B.findIndex(b=>mins>=b.s&&mins<b.e):-1;
+  const cur=B[ci];
+  const ring=$('ring'),arc=$('rarc');
+  let lab,name,icon,meta,rv='–',ru='',frac=0,nx=null,nxTxt='';
+  if(!school){
+    lab='Weekend';name='Enjoy the weekend';icon='home';meta='Back Monday at 8:30';
+    ring.style.visibility='hidden';
+  }else if(mins<DS){
+    const left=Math.ceil((DS*60-secs)/60);
+    lab='Good morning';name='Arrival';icon='door';meta='Doors open at 8:30';
+    rv=left>99?Math.round(left/60)+'h':left;ru=left>99?'to go':'min to go';frac=0;nx=B[1];nxTxt=lbl(B[1].s);
+    ring.style.visibility='visible';
+  }else if(mins>=DE){
+    const fri=wd===5;
+    lab='Day complete';name=fri?'Have a great weekend':'See you tomorrow';icon=fri?'home':'moon';
+    const tw=fri?1:wd+1;const tsp=blocks(tw).filter(b=>b.k==='spec').map(b=>b.n);
+    meta=(fri?'Monday':DAYS[tw])+' specials: '+tsp.join(' · ');
+    ring.style.visibility='hidden';
+  }else{
+    lab='Now';name=cur.n;icon=ICON[cur.n];
+    meta=lbl(cur.s)+' – '+lbl(cur.e);
+    const left=Math.ceil((cur.e*60-secs)/60);
+    rv=left;ru=left===1?'min left':'min left';
+    frac=(mins-cur.s)/(cur.e-cur.s);
+    nx=B[ci+1]||null;nxTxt=nx?lbl(nx.s):'';
+    ring.style.visibility='visible';
+  }
+  $('nlab').innerHTML=(lab==='Now'?'<i></i>':'')+'<span>'+lab+'</span>';
+  $('nname').innerHTML=svg(icon)+'<span>'+name+'</span>';
+  $('nmeta').innerHTML=meta+(nx?`  ·  Next: <b>${nx.n}</b>${lab==='Weekend'?'':' at '+nxTxt}`:(lab==='Now'?'  ·  Next: <b>Home</b>':''));
+  fitName();
+  $('rmin').textContent=rv;$('runit').textContent=ru;
+  arc.style.strokeDashoffset=(276.46*frac).toFixed(1);
+  void nx?`<span class="k">Next</span>${svg(ICON[nx.n])}<b>${nx.n}</b><span class="t">${nxTxt}</span>`
+    :(school&&mins<DE&&mins>=DS?`<span class="k">Next</span>${svg('home')}<b>Home</b><span class="t">4:00</span>`:`<span class="k">Tomorrow starts</span><b>8:30 · Arrival</b>`);
+
+  /* progress segments */
+  $('dpl').textContent=school?'Today’s progress':'Monday’s plan';
+  $('dpp').textContent=school?(mins<DS?'Starts at 8:30':mins>=PE?'100% done':Math.floor(dayFrac*100)+'% done · '+(()=>{const m=Math.ceil(PE-mins);return Math.floor(m/60)+'h '+(m%60)+'m to go'})()):'';
+  $('segs').innerHTML=B.map((b,i)=>{
+    if(b.s>=PE)return'';const e=Math.min(b.e,PE);
+    const f=!school?0:mins>=e?1:mins<=b.s?0:(mins-b.s)/(e-b.s);
+    return`<div class="${b.k} ${i===ci?'cur':''}" style="flex:${e-b.s}"><i style="width:${(f*100).toFixed(1)}%"></i></div>`}).join('');
+
+  /* schedule list */
+  $('list').innerHTML=B.map((b,i)=>{
+    const done=school&&mins>=b.e,isCur=i===ci;
+    let st='';
+    if(isCur)st='Now · '+Math.ceil((b.e*60-secs)/60)+' min';
+    else if(done)st=svg('check');
+    else if(school&&mins>=DS-60){const d=Math.round(b.s-mins);if(d>0&&d<=60)st='in '+d+' min';}
+    const tag=b.k==='spec'&&!isCur?'<span class="tag">Special</span>':'';
+    const fill=isCur?`<span class="fill" style="width:${((mins-b.s)/(b.e-b.s)*100).toFixed(1)}%"></span>`:'';
+    return`<div class="r ${b.k} ${done?'done':''} ${isCur?'cur':''}">${fill}<span class="tm">${lbl(b.s)} – ${lbl(b.e)}</span><span class="ic">${svg(ICON[b.n])}</span><span class="nm">${b.n}</span><span class="st">${tag}${st}</span></div>`}).join('');
+}
+
+/* ---------- weather (Open-Meteo, no key; refreshes every 15 min) ---------- */
+const WMO=c=>c===0?['sun','Clear']:c===1?['sun','Mostly clear']:c===2?['pcloud','Partly cloudy']:c===3?['cloud','Cloudy']:c<=48?['fog','Foggy']:c<=57?['rain','Drizzle']:c<=67?['rain','Rain']:c<=77?['snow','Snow']:c<=82?['rain','Showers']:c<=86?['snow','Snow showers']:['storm','Thunderstorms'];
+let wxTimer;
+async function loadWx(){
+  clearTimeout(wxTimer);
+  try{
+    let d;
+    if(Q.get('demo')){d=DEMO()}else{
+      const u=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=2`;
+      const r=await fetch(u);if(!r.ok)throw 0;d=await r.json();
+    }
+    const c=d.current,[ik,txt]=WMO(c.weather_code);
+    const ic=(ik==='sun'&&!c.is_day)?'moon':ik;
+    $('wxi').innerHTML=svg(ic);
+    $('wxt').innerHTML=`<b>${Math.round(c.temperature_2m)}°</b><span>${txt} · H ${Math.round(d.daily.temperature_2m_max[0])}° L ${Math.round(d.daily.temperature_2m_min[0])}°</span>`;
+    const day=ymd(now()),hr=(H,label,at)=>{const i=d.hourly.time.indexOf(day+'T'+H);if(i<0)return'';const[k]=WMO(d.hourly.weather_code[i]);const p=d.hourly.precipitation_probability[i];
+      return`<div>${svg(k)}<span><small>${label} ${at}</small><b>${Math.round(d.hourly.temperature_2m[i])}°</b>${p>=20?' · '+p+'% rain':''}</span></div>`};
+    const wdn=now().getDay(),sch=wdn>=1&&wdn<=5;$('wxm').innerHTML=sch?hr('10:00','Recess','10:20')+hr('15:00','Dismissal','3:30'):hr('10:00','Morning','10 am')+hr('15:00','Afternoon','3 pm');
+    const n=now();$('upd').textContent='Updated '+(n.getHours()%12||12)+':'+String(n.getMinutes()).padStart(2,'0');
+  }catch(e){
+    $('wxi').innerHTML=svg('cloud');
+    $('wxt').innerHTML='<b>--°</b><span>Weather unavailable</span>';
+    $('wxm').innerHTML='';
+  }
+  wxTimer=setTimeout(loadWx,15*60*1000);
+}
+function DEMO(){const day=ymd(now()),T=[],C=[],W=[],Pp=[];for(let h=0;h<24;h++){T.push(day+'T'+String(h).padStart(2,'0')+':00');C.push(30+Math.round(8*Math.sin((h-9)/24*6.28)));W.push(h<12?2:3);Pp.push(h>13?30:10)}
+  return{current:{temperature_2m:34,apparent_temperature:28,weather_code:2,is_day:1},daily:{temperature_2m_max:[39],temperature_2m_min:[26]},hourly:{time:T,temperature_2m:C,weather_code:W,precipitation_probability:Pp}}}
+
+/* ---------- wallpaper: muted grayscale photos from Lorem Picsum (Unsplash library), new one every 10 min ---------- */
+const WP_MIN=10;let wpFront='wpA',wpN=0;
+function nextWp(){
+  if(Q.get('wp')==='0')return;
+  const dpr=Math.min(devicePixelRatio||1,2);
+  const w=Math.round(parseFloat(stage.style.width)*dpr),h=Math.round(parseFloat(stage.style.height)*dpr);
+  const seed=ymd(now())+'-'+(Math.floor(Date.now()/(WP_MIN*60000))+wpN++);
+  const url=`https://picsum.photos/seed/${seed}/${w}/${h}?grayscale&blur=2`;
+  const im=new Image();
+  im.onload=()=>{const back=wpFront==='wpA'?'wpB':'wpA';const el=$(back);el.style.backgroundImage=`url("${im.src}")`;el.classList.add('on');$(wpFront).classList.remove('on');wpFront=back;};
+  im.src=url;
+}
+
+/* ---------- keep the iPad awake where supported ---------- */
+async function wake(){try{if(navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();render()}});
+wake();
+
+layout();render();
+nextWp();setInterval(nextWp,WP_MIN*60000);
+if(document.fonts)document.fonts.ready.then(fitDay);
+setInterval(render,1000);
+}
+</script>
+</body>
+</html>
