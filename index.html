@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Schedule">
 <title>Room schedule</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
 <style>
 :root{--bg:#1c1d1f;--panel:rgba(37,39,42,.62);--panel2:rgba(58,61,65,.55);--line:#36393d;--ink:#efede9;--mute:#a3a5a8;--dim:#686b6f;--ghost:rgba(239,237,233,.17);--acc:#e0895b;--acc2:#f1b48f;--spec:#c3cbd1;--brk:#8f9a92}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:#0f1011;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#1c1d1f;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #stage{position:fixed;left:0;top:0;transform-origin:0 0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;gap:1.15rem;padding:2.2rem 2.6rem;overflow:hidden}
 .disp{font-family:Archivo,Inter,system-ui,sans-serif;font-variation-settings:"wdth" 112}
 svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -43,6 +43,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 </style>
 </head>
 <body>
+<div id="safe" style="position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)"></div>
 <div id="stage">
 <div class="bgl wp" id="wpA"></div><div class="bgl wp" id="wpB"></div><div class="bgl" id="shade"></div><div class="bgl" id="lines"></div><div class="bgl" id="grain"></div>
 
@@ -69,7 +70,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #wxm b{font-weight:700}
 </style>
 <section id="band">
-  <div id="clock" title="Tap to change rotation"><span id="hm">--:--</span><span id="ap"></span></div>
+  <div id="clock" title="Hold 2 seconds to change rotation"><span id="hm">--:--</span><span id="ap"></span></div>
   <div id="wx"><div id="wxi"></div><div id="wxt"><b>--°</b><span>Loading weather…</span></div><div id="wxm"></div></div>
 </section>
 
@@ -230,13 +231,26 @@ let rot;
 try{rot=localStorage.getItem('rot')}catch(e){}
 if(Q.get('r')!==null)rot=Q.get('r');
 rot=rot===null||rot===undefined?null:+rot;
+/* iPad's physical landscape angle (90 or 270). If the iPad gets turned end-for-end,
+   iPadOS flips the mirrored picture 180°, so we flip ours back to keep the monitor upright. */
+const ang=()=>{let a=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(window.orientation||0);return((a%360)+360)%360};
+let base;try{base=localStorage.getItem('rotBase')}catch(e){}
+base=base===null||base===undefined?null:+base;
 function layout(){
   const W=innerWidth,H=innerHeight;
-  const r=rot===null?(W>H?-90:0):rot;
+  let r=rot===null?(W>H?-90:0):rot;
+  if(W>H&&r){const a=ang();if(base===null&&(a===90||a===270)){base=a;try{localStorage.setItem('rotBase',a)}catch(e){}}
+    if(base!==null&&Math.abs(a-base)===180)r=-r;}
   const sw=r?H:W,sh=r?W:H;
   stage.style.width=sw+'px';stage.style.height=sh+'px';
   stage.style.transform=r===90?`translateX(${W}px) rotate(90deg)`:r===-90?`translateY(${H}px) rotate(-90deg)`:'none';
   document.documentElement.style.fontSize=(sh/100)+'px';
+  /* keep content clear of the iPad status bar / home indicator, mapped onto the rotated stage */
+  const cs=getComputedStyle($('safe')),t=parseFloat(cs.paddingTop)||0,b=parseFloat(cs.paddingBottom)||0,l=parseFloat(cs.paddingLeft)||0,rr=parseFloat(cs.paddingRight)||0;
+  const pad=sh*.026,padX=sh*.028;
+  let P={t:pad,r:padX,b:pad,l:padX};
+  if(r===-90){P.r+=t;P.l+=b;P.t+=l;P.b+=rr}else if(r===90){P.l+=t;P.r+=b;P.t+=rr;P.b+=l}else{P.t+=t;P.b+=b;P.l+=l;P.r+=rr}
+  stage.style.padding=`${P.t}px ${P.r}px ${P.b}px ${P.l}px`;
   fitDay();if($('nname').firstChild)fitName();
 }
 function fitDay(){
@@ -247,13 +261,22 @@ function fitDay(){
   el.style.fontSize=Math.min(100*avail/w,11.2*rem)+'px';
 }
 function fitName(){const el=$('nname'),rem=parseFloat(document.documentElement.style.fontSize)||8;el.style.fontSize=4.8*rem+'px';const box=el.parentElement.clientWidth;if(el.scrollWidth>box)el.style.fontSize=(4.8*rem*box/el.scrollWidth*.98)+'px'}
-$('clock').addEventListener('click',()=>{
+/* change rotation: press and HOLD the clock for 2 seconds (a quick tap does nothing) */
+let holdT;
+function cycleRot(){
   const cur=rot===null?(innerWidth>innerHeight?-90:0):rot;
   rot=cur===-90?90:cur===90?0:-90;
-  try{localStorage.setItem('rot',rot)}catch(e){}
+  base=ang();
+  try{localStorage.setItem('rot',rot);localStorage.setItem('rotBase',base)}catch(e){}
   layout();
-});
+}
+const ck=$('clock');
+ck.addEventListener('pointerdown',()=>{clearTimeout(holdT);holdT=setTimeout(cycleRot,2000)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>ck.addEventListener(ev,()=>clearTimeout(holdT)));
+ck.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('resize',layout);
+addEventListener('orientationchange',()=>setTimeout(layout,300));
+if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',()=>setTimeout(layout,300));
 
 /* ---------- render ---------- */
 let lastDay='',lastKey='';
